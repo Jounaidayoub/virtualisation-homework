@@ -3,42 +3,73 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Top 10 Songs</title>
+  <title>Top Songs</title>
   <style>
     body { margin:0; padding:24px; background:#f4f5f7; font-family:system-ui, Arial, sans-serif; }
     h1 { text-align:center; }
+    .filters { display:flex; justify-content:center; gap:12px; margin-bottom:20px; flex-wrap:wrap; }
+    .filters label { background:#fff; padding:6px 14px; border-radius:999px; box-shadow:0 1px 4px rgba(0,0,0,.08); cursor:pointer; font-size:14px; }
     .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr));
             gap:18px; max-width:1100px; margin:0 auto; }
     .card { background:#fff; border-radius:14px; padding:16px;
             box-shadow:0 2px 10px rgba(0,0,0,.08); }
     .card img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:10px; }
-    .rank { color:#999; font-size:13px; margin-top:10px; }
+    .meta { display:flex; justify-content:space-between; align-items:center; margin-top:10px; }
+    .rank { color:#999; font-size:13px; }
+    .provider { font-size:11px; font-weight:600; background:#eef2ff; color:#4338ca; padding:2px 8px; border-radius:999px; }
     .name { font-weight:700; margin-top:4px; }
     .artist { color:#666; font-size:14px; margin-top:2px; }
   </style>
 </head>
 <body>
-  <h1>Top 10 Songs</h1>
+  <h1>Top Songs</h1>
+  <div class="filters" id="filters"></div>
   <div class="grid" id="grid">Loading...</div>
 
   <script>
+    const filters = document.getElementById('filters')
     const grid = document.getElementById('grid')
 
-    fetch('/api/songs')
-      .then(res => res.json())
-      .then(songs => {
-        grid.innerHTML = ''
-        songs.forEach(song => {
-          const card = document.createElement('article')
-          card.className = 'card'
-          card.innerHTML = `
-            <div class="rank">#${song.rank}</div>
-            <img src="${song.cover}" alt="${song.title}">
-            <div class="name">${song.title}</div>
-            <div class="artist">${song.artist}</div>
-          `
-          grid.appendChild(card)
+    async function loadSongs() {
+      const selected = [...filters.querySelectorAll('input:checked')].map(el => el.value)
+      if (!selected.length) {
+        grid.textContent = 'Select at least one provider.'
+        return
+      }
+
+      grid.textContent = 'Loading...'
+      const songs = await fetch('/api/songs?providers=' + selected.join(',')).then(r => r.json())
+      grid.innerHTML = ''
+      songs.forEach(song => {
+        const card = document.createElement('article')
+        card.className = 'card'
+        // Display song rank and its source provider badge
+        card.innerHTML = `
+          <img src="${song.cover}" alt="">
+          <div class="meta">
+            <span class="rank">#${song.rank}</span>
+            <span class="provider">${song.provider}</span>
+          </div>
+          <div class="name"></div>
+          <div class="artist"></div>
+        `
+        card.querySelector('.name').textContent = song.title
+        card.querySelector('.artist').textContent = song.artist
+        grid.appendChild(card)
+      })
+    }
+
+    // Load available providers from the backend to render filter checkboxes
+    fetch('/api/providers')
+      .then(r => r.json())
+      .then(providers => {
+        providers.forEach(p => {
+          const label = document.createElement('label')
+          label.innerHTML = `<input type="checkbox" value="${p.id}" checked> ${p.name}`
+          label.querySelector('input').addEventListener('change', loadSongs)
+          filters.appendChild(label)
         })
+        loadSongs()
       })
       .catch(err => { grid.textContent = 'Error: ' + err.message })
   </script>

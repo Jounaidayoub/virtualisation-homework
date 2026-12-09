@@ -4,9 +4,11 @@ WORKDIR /app
 RUN npm install -g pnpm
 
 COPY app/package.json app/pnpm-lock.yaml ./
-RUN pnpm install --prod --frozen-lockfile
+RUN pnpm install --frozen-lockfile
 
-COPY app/index.html app/index.js ./
+COPY app/tsconfig.json app/index.html ./
+COPY app/src ./src
+RUN pnpm build
 
 EXPOSE 3000
-CMD ["node", "index.js"]
+CMD ["node", "dist/index.js"]
